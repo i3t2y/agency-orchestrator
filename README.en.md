@@ -174,6 +174,46 @@ steps:
     depends_on: [tech_review, design_review]
 ```
 
+### Per-step Model Override
+
+The step-level `llm` field overrides the global LLM config, enabling different models for different stages:
+
+```yaml
+name: "Python → TypeScript Migration"
+agents_dir: "agency-agents"
+
+llm:
+  provider: "openai"
+  base_url: "https://your-router/v1"
+  api_key: "your-key"
+  model: "default-model"
+
+steps:
+  - id: architect
+    role: "engineering/engineering-software-architect"
+    llm:
+      model: "nvidia/minimaxai/minimax-m2.7"   # long-context, good for interface design
+    task: "Analyze source file and output TypeScript interface spec"
+    output: interface_spec
+
+  - id: implement
+    role: "engineering/senior-developer"
+    llm:
+      model: "nvidia/qwen/qwen3-coder-480b-a35b-instruct"  # code-specialized model
+    task: "Implement full TypeScript file based on spec:\n{{interface_spec}}"
+    output: ts_code
+    depends_on: [architect]
+
+  - id: review
+    role: "engineering/code-reviewer"
+    llm:
+      model: "nvidia/moonshotai/kimi-k2-thinking"  # reasoning model, good for catching bugs
+    task: "Review the following TypeScript code and output issues:\n{{ts_code}}"
+    depends_on: [implement]
+```
+When `provider`, `base_url`, or `api_key` is overridden, the engine automatically rebuilds the connector.
+
+
 The engine automatically:
 
 1. Parses YAML → builds a **DAG** (directed acyclic graph)
