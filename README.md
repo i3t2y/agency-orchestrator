@@ -173,6 +173,47 @@ steps:
     depends_on: [tech_review, design_review]
 ```
 
+### 多模型分工
+
+步骤级 `llm` 字段可以覆盖全局模型配置，实现不同阶段使用不同模型：
+
+```yaml
+name: "Python → TypeScript 代码迁移"
+agents_dir: "agency-agents-zh"
+
+llm:
+  provider: "openai"
+  base_url: "https://your-router/v1"
+  api_key: "your-key"
+  model: "default-model"
+
+steps:
+  - id: architect
+    role: "engineering/engineering-software-architect"
+    llm:
+      model: "nvidia/minimaxai/minimax-m2.7"   # 长上下文，适合接口设计
+    task: "分析源文件，输出 TypeScript 接口决策摘要"
+    output: interface_spec
+
+  - id: implement
+    role: "engineering/senior-developer"
+    llm:
+      model: "nvidia/qwen/qwen3-coder-480b-a35b-instruct"  # 代码专用模型
+    task: "根据接口决策实现完整 TypeScript 文件：\n{{interface_spec}}"
+    output: ts_code
+    depends_on: [architect]
+
+  - id: review
+    role: "engineering/code-reviewer"
+    llm:
+      model: "nvidia/moonshotai/kimi-k2-thinking"  # 推理型，适合挑错
+    task: "审查以下 TypeScript 代码，输出问题清单：\n{{ts_code}}"
+    depends_on: [implement]
+```
+覆盖 `provider` 或 `base_url` / `api_key` 时，引擎会自动重建 connector，无需手动处理。
+
+
+
 引擎自动：
 
 1. 解析 YAML → 构建 **DAG**（有向无环图）
@@ -389,6 +430,7 @@ ao serve --verbose    # 带调试日志
 | `loop.back_to` | string | 否 | 循环回到的步骤 ID |
 | `loop.max_iterations` | number | 否 | 最大循环次数（1-10） |
 | `loop.exit_condition` | string | 否 | 退出条件表达式 |
+| `llm` | object | 否 | 步骤级 LLM 配置，覆盖全局 `llm`。支持 `provider`、`model`、`base_url`、`api_key`、`timeout`、`retry` 等所有 `LLMConfig` 字段。覆盖 `provider` 或凭证字段时会自动重建 connector |
 
 ## 输出
 
